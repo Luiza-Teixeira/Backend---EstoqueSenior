@@ -5,6 +5,7 @@ import br.edu.unicap.estoquesenior.model.Venda;
 import br.edu.unicap.estoquesenior.repository.ProdutoRepository;
 import br.edu.unicap.estoquesenior.repository.VendaRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -21,6 +22,7 @@ public class DashboardService {
         this.vendaRepository = vendaRepository;
     }
 
+    @Transactional(readOnly = true)
     public DashboardResponseDTO obterResumo() {
         LocalDate hoje = LocalDate.now();
 
@@ -42,7 +44,7 @@ public class DashboardService {
 
         // Valor total vendido no dia usando a mesma lista
         BigDecimal valorTotalDia = vendasDoDia.stream()
-                .map(v -> v.getValorUnitario().multiply(BigDecimal.valueOf(v.getQuantidade())))
+                .map(Venda::getValorTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return new DashboardResponseDTO(totalProdutos, estoqueBaixo, vendasDia, valorTotalDia);
