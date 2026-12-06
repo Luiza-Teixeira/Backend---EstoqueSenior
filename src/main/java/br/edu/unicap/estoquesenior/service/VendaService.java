@@ -1,6 +1,7 @@
 package br.edu.unicap.estoquesenior.service;
 
 import br.edu.unicap.estoquesenior.dto.ItemVendaRequestDTO;
+import br.edu.unicap.estoquesenior.dto.VendaRequestDTO;
 import br.edu.unicap.estoquesenior.exception.EstoqueInsuficienteException;
 import br.edu.unicap.estoquesenior.exception.ProdutoNaoEncontradoException;
 import br.edu.unicap.estoquesenior.exception.QuantidadeVendaInvalidaException;
@@ -28,27 +29,60 @@ public class VendaService {
         this.vendaRepository = vendaRepository;
     }
 
-    public Venda registrarVenda(List<ItemVendaRequestDTO> itens) {
+    public Venda registrarVenda(VendaRequestDTO dto) {
+
+        List<ItemVendaRequestDTO> itens = dto.itens();
+
         if (itens == null || itens.isEmpty()) {
-            throw new QuantidadeVendaInvalidaException("Informe pelo menos um item.");
+            throw new QuantidadeVendaInvalidaException(
+                    "Informe pelo menos um item."
+            );
         }
-        // Agrupa produtos repetidos e bloqueia em ordem de ID.
+
         Map<Long, Integer> quantidades = new TreeMap<>();
+
         for (ItemVendaRequestDTO item : itens) {
-            if (item == null || item.produtoId() == null || item.produtoId() <= 0
-                    || item.quantidade() == null || item.quantidade() <= 0) {
-                throw new QuantidadeVendaInvalidaException("Produto ou quantidade inválida.");
+            if (
+                    item == null ||
+                            item.produtoId() == null ||
+                            item.produtoId() <= 0 ||
+                            item.quantidade() == null ||
+                            item.quantidade() <= 0
+            ) {
+                throw new QuantidadeVendaInvalidaException(
+                        "Produto ou quantidade inválida."
+                );
             }
+
             try {
-                quantidades.merge(item.produtoId(), item.quantidade(), Math::addExact);
+                quantidades.merge(
+                        item.produtoId(),
+                        item.quantidade(),
+                        Math::addExact
+                );
             } catch (ArithmeticException ex) {
-                throw new QuantidadeVendaInvalidaException("Quantidade excede o limite permitido.");
+                throw new QuantidadeVendaInvalidaException(
+                        "Quantidade excede o limite permitido."
+                );
             }
         }
 
         Venda venda = new Venda();
         venda.setDataHora(LocalDateTime.now());
-        // Valida todos os itens antes de alterar qualquer estoque.
+
+        String clienteNome = dto.clienteNome();
+
+        if (clienteNome != null) {
+            clienteNome = clienteNome.trim();
+
+            if (clienteNome.isBlank()) {
+                clienteNome = null;
+            }
+        }
+
+        venda.setClienteNome(clienteNome);
+        venda.setFormaPagamento(dto.formaPagamento());
+
         for (var entrada : quantidades.entrySet()) {
             Produto produto = produtoRepository.buscarPorIdComBloqueio(entrada.getKey())
                     .orElseThrow(() -> new ProdutoNaoEncontradoException("Produto não encontrado."));
