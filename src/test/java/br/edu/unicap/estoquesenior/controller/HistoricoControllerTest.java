@@ -37,19 +37,36 @@ class HistoricoControllerTest {
 
     @Test
     void deveConsultarHistoricoERetornarRespostaDoService() throws Exception {
+
         HistoricoResponseDTO dto = new HistoricoResponseDTO(
-                "SAIDA", 7L, "Fralda Geriatrica", 2,
-                new BigDecimal("20.00"), LocalDateTime.of(2026, 10, 18, 10, 0)
+                "SAIDA",
+                "VENDA",
+                20L,
+                7L,
+                "Fralda Geriatrica",
+                2,
+                new BigDecimal("20.00"),
+                LocalDateTime.of(2026, 10, 18, 10, 0)
         );
-        when(historicoService.listar()).thenReturn(List.of(dto));
+
+        when(historicoService.listar())
+                .thenReturn(List.of(dto));
 
         mockMvc.perform(get("/historico"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].tipo").value("SAIDA"))
+                .andExpect(jsonPath("$[0].origem").value("VENDA"))
+                .andExpect(jsonPath("$[0].origemId").value(20))
                 .andExpect(jsonPath("$[0].produtoId").value(7))
-                .andExpect(jsonPath("$[0].nomeProduto").value("Fralda Geriatrica"))
+                .andExpect(
+                        jsonPath("$[0].nomeProduto")
+                                .value("Fralda Geriatrica")
+                )
                 .andExpect(jsonPath("$[0].quantidade").value(2))
-                .andExpect(jsonPath("$[0].valorUnitario").value(20.00));
+                .andExpect(
+                        jsonPath("$[0].valorUnitario")
+                                .value(20.00)
+                );
 
         verify(historicoService).listar();
     }
