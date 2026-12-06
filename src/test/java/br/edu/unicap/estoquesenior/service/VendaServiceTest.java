@@ -4,6 +4,7 @@ import br.edu.unicap.estoquesenior.exception.EstoqueInsuficienteException;
 import br.edu.unicap.estoquesenior.exception.ProdutoNaoEncontradoException;
 import br.edu.unicap.estoquesenior.exception.QuantidadeVendaInvalidaException;
 import br.edu.unicap.estoquesenior.model.Produto;
+import br.edu.unicap.estoquesenior.dto.ItemVendaRequestDTO;
 import br.edu.unicap.estoquesenior.model.Venda;
 import br.edu.unicap.estoquesenior.repository.ProdutoRepository;
 import br.edu.unicap.estoquesenior.repository.VendaRepository;
@@ -50,19 +51,19 @@ class VendaServiceTest {
 
     @Test
     void deveRegistrarVendaComSucesso() {
-        when(produtoRepository.findById(1L)).thenReturn(Optional.of(produto));
+        when(produtoRepository.buscarPorIdComBloqueio(1L)).thenReturn(Optional.of(produto));
         when(vendaRepository.save(any(Venda.class))).thenAnswer(invocacao -> {
             Venda venda = invocacao.getArgument(0);
             venda.setId(100L);
             return venda;
         });
 
-        Venda venda = vendaService.registrarVenda(1L, 2);
+        Venda venda = vendaService.registrarVenda(List.of(new ItemVendaRequestDTO(1L, 2)));
 
         assertNotNull(venda);
         assertEquals(100L, venda.getId());
-        assertEquals(2, venda.getQuantidade());
-        assertEquals(new BigDecimal("45.00"), venda.getValorUnitario());
+        assertEquals(2, venda.getItens().getFirst().getQuantidade());
+        assertEquals(new BigDecimal("45.00"), venda.getItens().getFirst().getValorUnitario());
         assertEquals(8, produto.getQuantidadeEstoque());
         assertNotNull(venda.getDataHora());
 
@@ -73,14 +74,14 @@ class VendaServiceTest {
     @Test
     void naoDeveRegistrarVendaComEstoqueInsuficiente() {
         produto.setQuantidadeEstoque(3);
-        when(produtoRepository.findById(1L)).thenReturn(Optional.of(produto));
+        when(produtoRepository.buscarPorIdComBloqueio(1L)).thenReturn(Optional.of(produto));
 
         EstoqueInsuficienteException erro = assertThrows(
                 EstoqueInsuficienteException.class,
-                () -> vendaService.registrarVenda(1L, 5)
+                () -> vendaService.registrarVenda(List.of(new ItemVendaRequestDTO(1L, 5)))
         );
 
-        assertEquals("Estoque insuficiente.", erro.getMessage());
+        assertEquals("Estoque insuficiente para Fralda Geriátrica.", erro.getMessage());
         assertEquals(3, produto.getQuantidadeEstoque());
 
         verify(produtoRepository, never()).save(any(Produto.class));
@@ -91,10 +92,10 @@ class VendaServiceTest {
     void naoDeveRegistrarVendaComQuantidadeZero() {
         QuantidadeVendaInvalidaException erro = assertThrows(
                 QuantidadeVendaInvalidaException.class,
-                () -> vendaService.registrarVenda(1L, 0)
+                () -> vendaService.registrarVenda(List.of(new ItemVendaRequestDTO(1L, 0)))
         );
 
-        assertEquals("A quantidade da venda deve ser maior que zero.", erro.getMessage());
+        assertEquals("Produto ou quantidade inválida.", erro.getMessage());
         verifyNoInteractions(produtoRepository, vendaRepository);
     }
 
@@ -102,24 +103,24 @@ class VendaServiceTest {
     void naoDeveRegistrarVendaComQuantidadeNegativa() {
         QuantidadeVendaInvalidaException erro = assertThrows(
                 QuantidadeVendaInvalidaException.class,
-                () -> vendaService.registrarVenda(1L, -1)
+                () -> vendaService.registrarVenda(List.of(new ItemVendaRequestDTO(1L, -1)))
         );
 
-        assertEquals("A quantidade da venda deve ser maior que zero.", erro.getMessage());
+        assertEquals("Produto ou quantidade inválida.", erro.getMessage());
         verifyNoInteractions(produtoRepository, vendaRepository);
     }
 
     @Test
     void naoDeveRegistrarVendaDeProdutoInexistente() {
-        when(produtoRepository.findById(999L)).thenReturn(Optional.empty());
+        when(produtoRepository.buscarPorIdComBloqueio(999L)).thenReturn(Optional.empty());
 
         ProdutoNaoEncontradoException erro = assertThrows(
                 ProdutoNaoEncontradoException.class,
-                () -> vendaService.registrarVenda(999L, 2)
+                () -> vendaService.registrarVenda(List.of(new ItemVendaRequestDTO(999L, 2)))
         );
 
         assertEquals("Produto não encontrado.", erro.getMessage());
-        verify(produtoRepository).findById(999L);
+        verify(produtoRepository).buscarPorIdComBloqueio(999L);
         verify(vendaRepository, never()).save(any(Venda.class));
     }
 
@@ -156,5 +157,72 @@ class VendaServiceTest {
 
         assertTrue(resultado.isEmpty());
         verify(vendaRepository, times(1)).findById(99L);
+    }
+
+    @Test
+    void deveRegistrarUmaVendaComVariosProdutos() {
+        Produto segundo = new Produto();
+        segundo.setId(2L);
+        segundo.setNome("Óleo");
+        segundo.setPrecoVenda(new BigDecimal("8.90"));
+        segundo.setQuantidadeEstoque(10);
+        when(produtoRepository.buscarPorIdComBloqueio(1L)).thenReturn(Optional.of(produto));
+        when(produtoRepository.buscarPorIdComBloqueio(2L)).thenReturn(Optional.of(segundo));
+        when(vendaRepository.save(any(Venda.class))).thenAnswer(i -> i.getArgument(0));
+
+        Venda venda = vendaService.registrarVenda(List.of(
+                new ItemVendaRequestDTO(1L, 1), new ItemVendaRequestDTO(2L, 2)));
+
+        assertEquals(2, venda.getItens().size());
+        assertEquals(new BigDecimal("62.80"), venda.getValorTotal());
+        assertEquals(9, produto.getQuantidadeEstoque());
+        assertEquals(8, segundo.getQuantidadeEstoque());
+        verify(vendaRepository, times(1)).save(venda);
+        // O preço do produto pode mudar sem alterar o valor da venda.
+        segundo.setPrecoVenda(new BigDecimal("99.00"));
+        assertEquals(new BigDecimal("62.80"), venda.getValorTotal());
+    }
+
+    @Test
+    void naoDeveAlterarNenhumEstoqueSeOutroItemForInvalido() {
+        Produto segundo = new Produto();
+        segundo.setId(2L);
+        segundo.setNome("Óleo");
+        segundo.setQuantidadeEstoque(1);
+        when(produtoRepository.buscarPorIdComBloqueio(1L)).thenReturn(Optional.of(produto));
+        when(produtoRepository.buscarPorIdComBloqueio(2L)).thenReturn(Optional.of(segundo));
+        assertThrows(EstoqueInsuficienteException.class, () -> vendaService.registrarVenda(List.of(
+                new ItemVendaRequestDTO(1L, 1), new ItemVendaRequestDTO(2L, 2))));
+        assertEquals(10, produto.getQuantidadeEstoque());
+        assertEquals(1, segundo.getQuantidadeEstoque());
+        verify(produtoRepository, never()).save(any());
+        verifyNoInteractions(vendaRepository);
+    }
+
+    @Test
+    void deveSomarQuantidadesDeProdutosRepetidos() {
+        when(produtoRepository.buscarPorIdComBloqueio(1L)).thenReturn(Optional.of(produto));
+        when(vendaRepository.save(any(Venda.class))).thenAnswer(i -> i.getArgument(0));
+        Venda venda = vendaService.registrarVenda(List.of(
+                new ItemVendaRequestDTO(1L, 2), new ItemVendaRequestDTO(1L, 3)));
+        assertEquals(1, venda.getItens().size());
+        assertEquals(5, venda.getItens().getFirst().getQuantidade());
+        assertEquals(5, produto.getQuantidadeEstoque());
+    }
+
+    @Test
+    void naoDeveAceitarItensRepetidosAcimaDoEstoque() {
+        when(produtoRepository.buscarPorIdComBloqueio(1L)).thenReturn(Optional.of(produto));
+        assertThrows(EstoqueInsuficienteException.class, () -> vendaService.registrarVenda(List.of(
+                new ItemVendaRequestDTO(1L, 6), new ItemVendaRequestDTO(1L, 5))));
+        assertEquals(10, produto.getQuantidadeEstoque());
+        verify(produtoRepository, never()).save(any());
+        verifyNoInteractions(vendaRepository);
+    }
+
+    @Test
+    void naoDeveRegistrarVendaVazia() {
+        assertThrows(QuantidadeVendaInvalidaException.class, () -> vendaService.registrarVenda(List.of()));
+        verifyNoInteractions(produtoRepository, vendaRepository);
     }
 }

@@ -2,13 +2,13 @@ package br.edu.unicap.estoquesenior.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -16,26 +16,20 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "vendas")
 public class Venda {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "produto_id", nullable = false)
-    private Produto produto;
-
-    @NotNull
-    @Positive
-    @Column(nullable = false)
-    private Integer quantidade;
-
-    @NotNull
-    @Positive
-    @Column(nullable = false, precision = 10, scale = 2)
-    private BigDecimal valorUnitario;
-
     @NotNull
     @Column(nullable = false)
     private LocalDateTime dataHora;
+
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "venda_id", nullable = false)
+    private List<ItemVenda> itens = new ArrayList<>();
+
+    public BigDecimal getValorTotal() {
+        return itens.stream().map(ItemVenda::getSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 }

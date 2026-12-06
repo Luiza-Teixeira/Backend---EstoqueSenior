@@ -4,6 +4,7 @@ import br.edu.unicap.estoquesenior.dto.HistoricoResponseDTO;
 import br.edu.unicap.estoquesenior.model.EntradaMercadoria;
 import br.edu.unicap.estoquesenior.model.Produto;
 import br.edu.unicap.estoquesenior.model.Venda;
+import br.edu.unicap.estoquesenior.model.ItemVenda;
 import br.edu.unicap.estoquesenior.repository.EntradaMercadoriaRepository;
 import br.edu.unicap.estoquesenior.repository.VendaRepository;
 import org.junit.jupiter.api.Test;
@@ -45,9 +46,11 @@ class HistoricoServiceTest {
         entrada.setDataHora(LocalDateTime.of(2026, 10, 17, 9, 0));
 
         Venda venda = new Venda();
-        venda.setProduto(produto);
-        venda.setQuantidade(2);
-        venda.setValorUnitario(new BigDecimal("20.00"));
+        ItemVenda item = new ItemVenda();
+        item.setProduto(produto);
+        item.setQuantidade(2);
+        item.setValorUnitario(new BigDecimal("20.00"));
+        venda.getItens().add(item);
         venda.setDataHora(LocalDateTime.of(2026, 10, 18, 10, 0));
 
         when(entradaMercadoriaRepository.findAll()).thenReturn(List.of(entrada));

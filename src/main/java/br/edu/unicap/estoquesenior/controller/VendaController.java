@@ -25,7 +25,7 @@ public class VendaController {
 
     @PostMapping
     public ResponseEntity<Venda> registrar(@Valid @RequestBody VendaRequestDTO dto) {
-        Venda venda = vendaService.registrarVenda(dto.produtoId(), dto.quantidade());
+        Venda venda = vendaService.registrarVenda(dto.itens());
 
         URI location = URI.create("/vendas/" + venda.getId());
 

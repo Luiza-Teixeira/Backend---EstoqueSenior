@@ -4,6 +4,7 @@ import br.edu.unicap.estoquesenior.dto.HistoricoResponseDTO;
 import br.edu.unicap.estoquesenior.model.EntradaMercadoria;
 import br.edu.unicap.estoquesenior.model.Produto;
 import br.edu.unicap.estoquesenior.model.Venda;
+import br.edu.unicap.estoquesenior.model.ItemVenda;
 import br.edu.unicap.estoquesenior.repository.EntradaMercadoriaRepository;
 import br.edu.unicap.estoquesenior.repository.VendaRepository;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,8 @@ public class HistoricoService {
         Stream<HistoricoResponseDTO> entradas = entradaMercadoriaRepository.findAll().stream()
                 .map(HistoricoService::converterEntrada);
         Stream<HistoricoResponseDTO> vendas = vendaRepository.findAll().stream()
-                .map(HistoricoService::converterVenda);
+                .flatMap(venda -> venda.getItens().stream()
+                        .map(item -> converterVenda(venda, item)));
 
         return Stream.concat(entradas, vendas)
                 .sorted(Comparator.comparing(HistoricoResponseDTO::dataHora).reversed())
@@ -50,14 +52,14 @@ public class HistoricoService {
         );
     }
 
-    private static HistoricoResponseDTO converterVenda(Venda venda) {
-        Produto produto = venda.getProduto();
+    private static HistoricoResponseDTO converterVenda(Venda venda, ItemVenda item) {
+        Produto produto = item.getProduto();
         return new HistoricoResponseDTO(
                 "SAIDA",
                 produto.getId(),
                 produto.getNome(),
-                venda.getQuantidade(),
-                venda.getValorUnitario(),
+                item.getQuantidade(),
+                item.getValorUnitario(),
                 venda.getDataHora()
         );
     }
