@@ -18,10 +18,6 @@ public record ProdutoRequestDTO(
 
         @NotNull
         @PositiveOrZero
-        Integer quantidadeEstoque,
-
-        @NotNull
-        @PositiveOrZero
         Integer estoqueMinimo
 
 ) {

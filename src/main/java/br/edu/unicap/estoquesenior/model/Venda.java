@@ -24,6 +24,13 @@ public class Venda {
     @Column(nullable = false)
     private LocalDateTime dataHora;
 
+    @Column
+    private String clienteNome;
+
+    @Enumerated(EnumType.STRING)
+    @Column
+    private FormaPagamento formaPagamento;
+
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "venda_id", nullable = false)
     private List<ItemVenda> itens = new ArrayList<>();
